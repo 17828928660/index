@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小学毕业快乐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #000;
+            font-family: "微软雅黑", sans-serif;
+            position: relative;
+        }
+        /* 背景图：固定层级+不透明，保证不被动画盖住 */
+        .bg-img {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            object-fit: cover;
+            display: block;
+        }
+        /* 毕业文字：层级最高，半透明背景保证清晰 */
+        .text-box {
+            position: absolute;
+            z-index: 10;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            text-align: center;
+            text-shadow: 0 0 10px #ff0, 0 0 20px #f80;
+            background: rgba(0,0,0,0.6);
+            padding: 20px 40px;
+            border-radius: 10px;
+        }
+        .text-box h1 {
+            font-size: clamp(28px, 8vw, 60px);
+            margin-bottom: 12px;
+        }
+        .text-box p {
+            font-size: clamp(16px, 4vw, 26px);
+        }
+        /* 烟花画布：层级在背景和文字之间，背景不被拖影覆盖 */
+        #fireworks {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 5;
+        }
+        .tip {
+            position: absolute;
+            z-index: 10;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.7);
+            font-size: 14px;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 15px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 背景图：强制不被动画影响 -->
+    <img class="bg-img" src="image/2.jpg" alt="毕业背景" onload="this.style.opacity=1;">
+
+    <!-- 毕业文字 -->
+    <div class="text-box">
+        <h1>🎓 小学毕业快乐 🎓</h1>
+        <p>愿前程似锦，未来可期！</p>
+    </div>
+
+    <!-- 烟花画布 -->
+    <canvas id="fireworks"></canvas>
+
+    <!-- 背景音乐 -->
+    <audio id="bgm" src="audio/1.mp3" loop>
+
+    <div class="tip">点击任意位置开启音乐与烟花</div>
+
+    <script>
+        const canvas = document.getElementById('fireworks');
+        const ctx = canvas.getContext('2d');
+        let w, h;
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        let particles = [];
+        let fireworks = [];
+
+        function randomColor() {
+            const colors = ['#ff0', '#f80', '#f0f', '#0ff', '#0f0', '#ff4466'];
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.speed = Math.random() * 3 + 2;
+                this.angle = Math.random() * Math.PI * 2;
+                this.alpha = 1;
+                this.color = color;
+                this.life = Math.random() * 60 + 40;
+            }
+            update() {
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+                this.alpha -= 1 / this.life;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = this.color.replace(')', `,${this.alpha})`).replace('rgb', 'rgba');
+                ctx.fill();
+            }
+        }
+
+        function launchFirework(x, y) {
+            const color = randomColor();
+            fireworks.push({
+                x: x || Math.random() * w,
+                y: y || h,
+                targetY: Math.random() * h * 0.4,
+                speed: 10,
+                color: color
+            });
+        }
+
+        function loop() {
+            // 降低拖影透明度，避免盖住背景
+            ctx.fillStyle = 'rgba(0,0,0,0.08)';
+            ctx.fillRect(0, 0, w, h);
+
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                let fw = fireworks[i];
+                fw.y -= fw.speed;
+                ctx.beginPath();
+                ctx.arc(fw.x, fw.y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = fw.color;
+                ctx.fill();
+
+                if (fw.y <= fw.targetY) {
+                    for (let j = 0; j < 120; j++) {
+                        particles.push(new Particle(fw.x, fw.y, fw.color));
+                    }
+                    fireworks.splice(i, 1);
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.update();
+                p.draw();
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        let played = false;
+        document.addEventListener('click', () => {
+            if (!played) {
+                document.getElementById('bgm').play();
+                played = true;
+            }
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => launchFirework(), i * 200);
+            }
+        });
+
+        setInterval(() => {
+            if (fireworks.length < 6) launchFirework();
+        }, 1200);
+
+        loop();
+    </script>
+</body>
+</html>
